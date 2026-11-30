@@ -9,6 +9,36 @@ struct ScrollEngineTests {
     /// Far enough past the dead zone that a single tick produces whole pixels on either axis.
     private let far: CGFloat = 200
 
+    @Test func testVerticalActivationRejectsClicksAndHorizontalMovement() {
+        let engine = ScrollEngine()
+        let start = CGPoint(x: 20, y: 100)
+
+        #expect(engine.verticalActivationAnchor(from: start, to: start) == nil)
+        #expect(engine.verticalActivationAnchor(from: start, to: CGPoint(x: 20, y: 108)) == nil)
+        #expect(engine.verticalActivationAnchor(from: start, to: CGPoint(x: 20, y: 112)) == nil)
+        #expect(engine.verticalActivationAnchor(from: start, to: CGPoint(x: -40, y: 100)) == nil)
+        #expect(engine.verticalActivationAnchor(from: start, to: CGPoint(x: 60, y: 128)) == nil)
+        #expect(engine.verticalActivationAnchor(from: start, to: CGPoint(x: 50, y: 70)) == nil)
+    }
+
+    @Test func testVerticalActivationStartsInTheDragDirectionAndAllowsLaterHorizontalMotion() throws {
+        let start = CGPoint(x: 20, y: 100)
+        for vertical in [far, -far] {
+            var engine = ScrollEngine()
+            let pointer = CGPoint(x: 36, y: start.y + vertical)
+            let activation = engine.verticalActivationAnchor(from: start, to: pointer)
+            let anchor = try #require(activation)
+
+            #expect(anchor == CGPoint(x: pointer.x, y: start.y))
+            let first = engine.tick(offset: CGVector(dx: 0, dy: vertical))
+            #expect(((first?.vertical ?? 0) > 0) == (vertical > 0))
+            #expect(first?.horizontal == 0)
+
+            let later = engine.tick(offset: CGVector(dx: far, dy: 0))
+            #expect((later?.horizontal ?? 0) < 0)
+        }
+    }
+
     @Test func testDraggingDownScrollsDown() {
         var engine = ScrollEngine()
 

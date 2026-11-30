@@ -133,7 +133,7 @@ struct ScrollingPane: View {
 extension ScrollMode {
     var title: String {
         switch self {
-        case .clickToToggle: "Click to toggle"
+        case .clickToToggle: "Vertical gesture"
         case .holdToScroll: "Hold to scroll"
         case .holdToStart: "Hold to start"
         }
@@ -141,7 +141,7 @@ extension ScrollMode {
 
     var explanation: String {
         switch self {
-        case .clickToToggle: "Click once to start autoscrolling. Click the middle button again to stop."
+        case .clickToToggle: "Hold the middle button and move up or down. Release to keep scrolling. Click any main mouse button to stop."
         case .holdToScroll: "Scroll while the middle button is held, and stop when you release it."
         case .holdToStart: "Hold briefly to latch scrolling, then click any button to stop."
         }

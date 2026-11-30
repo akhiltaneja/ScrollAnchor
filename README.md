@@ -6,7 +6,7 @@
 
 <p align="center">Middle-click autoscroll for macOS</p>
 
-Click your mouse wheel, move the pointer, and scroll continuously. The farther you move from the starting point, the faster you scroll. Click the wheel again to stop.
+Hold your mouse wheel down and move the pointer up or down to start autoscrolling. Once scrolling starts, release the wheel and move the pointer in any direction. The farther you move from the starting point, the faster you scroll. Click the wheel again, or left- or right-click, to stop.
 
 ScrollAnchor is a native Swift menu-bar app for Apple Silicon Macs running **macOS 14 or later**. It uses Apple frameworks and builds without external packages.
 
@@ -18,7 +18,7 @@ ScrollAnchor is a native Swift menu-bar app for Apple Silicon Macs running **mac
     <td><strong>General settings in Dark appearance</strong></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/scrolling-light.png" width="420" alt="Scrolling settings with Click to Toggle, speed, direction, and indicator controls"></td>
+    <td valign="top"><img src="docs/screenshots/scrolling-light.png" width="420" alt="Scrolling settings with Vertical Gesture, speed, direction, and indicator controls"></td>
     <td valign="top"><img src="docs/screenshots/general-dark.png" width="420" alt="General settings in Dark appearance with startup and menu bar controls"></td>
   </tr>
 </table>
@@ -36,7 +36,7 @@ open dist/ScrollAnchor.app
 
 1. In **System Settings → Privacy & Security → Accessibility**, turn on **ScrollAnchor**. If it is missing, click **+** and select the app you just built.
 2. Click the ScrollAnchor menu-bar icon for scroll mode, speed, and indicator placement. Choose **More Settings…** for the full settings window.
-3. On a long page, click the middle button, release it, and move the pointer. Click the middle button again to stop.
+3. On a long page, hold the middle button and move the pointer up or down. Release the button to keep scrolling. Left, right, or middle click to stop.
 
 The build script ad-hoc signs the app for local use. If autoscroll stops working after a rebuild, remove the old entry from Accessibility, add the current app, and enable it. Quit and reopen ScrollAnchor if access still shows as required.
 
@@ -44,7 +44,7 @@ The build script ad-hoc signs the app for local use. If autoscroll stops working
 
 | Mode | How it works |
 | --- | --- |
-| **Click to Toggle** | Click the middle button once to start and click it again to stop. |
+| **Vertical Gesture** | Hold the middle button and move up or down. Release to keep scrolling in any direction. A plain middle-click reaches the app normally. Left, right, or middle click stops scrolling, and left and right clicks still reach the app. |
 | **Hold to Scroll** | Hold the middle button to scroll. Release to stop. A short middle-click goes to the app under the pointer. |
 | **Hold to Start** | Hold the middle button for the configured delay, then release it and keep scrolling. A subsequent click stops scrolling. Left and right clicks also reach the app under the pointer. |
 
@@ -64,7 +64,7 @@ ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigat
 ./scripts/test.sh
 ```
 
-For a desktop smoke test, start and stop each scroll mode on a long page. Verify horizontal scrolling in a wide document. In pointer replacement mode, check that the normal pointer returns when scrolling stops.
+For a desktop smoke test, start and stop each scroll mode on a long page. In Vertical Gesture mode, confirm a plain middle-click still opens a link in a new tab and a horizontal-only drag leaves autoscroll off. After starting with a vertical drag, test stopping with each of the three mouse buttons. Verify horizontal scrolling in a wide document. In pointer replacement mode, check that the normal pointer returns when scrolling stops.
 
 ## Source and license
 

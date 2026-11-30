@@ -45,6 +45,18 @@ public struct ScrollEngine {
 
     public init() {}
 
+    /// A deliberate vertical drag leaves the dead zone with more vertical than horizontal movement.
+    public func verticalActivationAnchor(from start: CGPoint, to pointer: CGPoint) -> CGPoint? {
+        let horizontal = abs(pointer.x - start.x)
+        let vertical = abs(pointer.y - start.y)
+        guard horizontal.isFinite, vertical.isFinite, vertical > deadZone, vertical > horizontal else {
+            return nil
+        }
+
+        // Keep the original vertical displacement and start with zero horizontal displacement.
+        return CGPoint(x: pointer.x, y: start.y)
+    }
+
     public mutating func reset() {
         remainder = .zero
     }

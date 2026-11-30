@@ -5,7 +5,7 @@ import SideButtons
 
 /// How a middle-click starts and stops autoscrolling.
 public enum ScrollMode: String, CaseIterable, Identifiable, PreferenceRepresentable {
-    /// Start and stop autoscrolling with successive middle clicks.
+    /// Start with a vertical middle-button drag, then latch until the next stop click.
     case clickToToggle
     /// Scroll while the middle button is held; stop on release.
     case holdToScroll

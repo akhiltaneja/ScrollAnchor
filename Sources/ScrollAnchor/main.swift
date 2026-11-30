@@ -3,6 +3,7 @@
 import ButtonGate
 import Preferences
 import ScrollEngine
+import WindowHitTest
 
 @MainActor
 private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -27,8 +28,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     private var eventTap: EventTap!
     private var healthTimer: DispatchSourceTimer?
     private var accessibilityPromptedThisRun = false
-    /// Global monitor used only while hold-to-start scrolling is latched, so the event tap does
-    /// not need to listen for left/right clicks (which would break the menu bar icon).
+    /// Observe stop clicks while scrolling is latched and let AppKit deliver them normally.
     private var stopClickMonitor: Any?
     private var stopClickLocalMonitor: Any?
 
@@ -39,6 +39,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     private var isActive = false
     private var sawMiddleButtonDown = false
     private var armedScrollStart: DispatchWorkItem?
+    private var verticalStartTimer: DispatchSourceTimer?
     /// Button whose release still has to be swallowed after it was captured as a mapping.
     private var recordedButton: Int64?
     private var middlePress: MiddlePress?
@@ -479,34 +480,32 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
             guard buttonGate.press(button: Self.middleButton, action: action) == .swallow else {
                 return Unmanaged.passUnretained(event)
             }
-            if scrollMode == .clickToToggle {
-                if isActive {
-                    stopScrolling()
-                } else {
-                    startScrolling(anchor: currentPointerLocation(), target: event.location)
-                }
-                return nil
-            }
-
             if isActive {
-                // Hold-to-start has latched, so this press is the one that ends it.
                 stopScrolling()
                 middlePress = .consumed
                 return nil
             }
+
             middlePress = event.copy().map(MiddlePress.pending)
-            armScrollStart(anchor: currentPointerLocation(), target: event.location)
+            if scrollMode == .clickToToggle {
+                armVerticalStart(from: cocoaLocation(for: event), target: event.location)
+            } else {
+                armScrollStart(anchor: currentPointerLocation(), target: event.location)
+            }
             return nil
         }
 
         guard buttonGate.release(button: Self.middleButton, fallback: .swallow) == .swallow else {
             return Unmanaged.passUnretained(event)
         }
+        // Catch a qualifying move immediately before release, between timer samples.
+        if scrollMode == .clickToToggle, case .pending(let down) = middlePress {
+            startVerticalScrollIfNeeded(from: cocoaLocation(for: down), to: cocoaLocation(for: event), target: down.location)
+        }
         let press = middlePress
         middlePress = nil
-        // Hold-to-scroll ends on release; hold-to-start stays latched until the next press.
         switch scrollMode {
-        case .clickToToggle: break
+        case .clickToToggle: cancelArmedScrollStart()
         case .holdToScroll: stopScrolling()
         case .holdToStart: cancelArmedScrollStart()
         }
@@ -562,7 +561,25 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
 
     // MARK: - Autoscroll
 
-    /// Both modes wait before scrolling, and only the wait differs: hold-to-start waits for the
+    private func armVerticalStart(from start: CGPoint, target: CGPoint) {
+        cancelArmedScrollStart()
+        let timer = DispatchSource.makeTimerSource(queue: .main)
+        timer.schedule(deadline: .now() + Self.scrollTick, repeating: Self.scrollTick, leeway: .milliseconds(2))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            startVerticalScrollIfNeeded(from: start, to: currentPointerLocation(), target: target)
+        }
+        verticalStartTimer = timer
+        timer.resume()
+    }
+
+    private func startVerticalScrollIfNeeded(from start: CGPoint, to pointer: CGPoint, target: CGPoint) {
+        guard case .pending = middlePress,
+              let anchor = scroll.verticalActivationAnchor(from: start, to: pointer) else { return }
+        startScrolling(anchor: anchor, target: target)
+    }
+
+    /// The hold modes wait before scrolling: hold-to-start waits for the
     /// user's latch delay, hold-to-scroll for a single frame. The anchor stays where the button
     /// went down either way, so the wait costs no accuracy.
     private func armScrollStart(anchor: CGPoint, target: CGPoint) {
@@ -580,18 +597,21 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     private func cancelArmedScrollStart() {
         armedScrollStart?.cancel()
         armedScrollStart = nil
+        verticalStartTimer?.cancel()
+        verticalStartTimer = nil
     }
 
     private func startScrolling(anchor: CGPoint, target: CGPoint) {
         guard eventTap.isInstalled, !isActive else { return }
 
+        cancelArmedScrollStart()
         self.anchor = anchor
         isActive = true
         sawMiddleButtonDown = false
         scroll.reset()
         indicator.show(at: anchor)
-        if holdToStart {
-            // Reaching the latch is what spends the press in this mode.
+        if scrollMode != .holdToScroll {
+            // A latched gesture has already spent the press.
             claimMiddlePress()
             startStopClickMonitor()
         }
@@ -626,14 +646,18 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
 
     private func startStopClickMonitor() {
         stopStopClickMonitor()
-        let mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        var mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
+        if holdToStart {
+            mask.insert(.otherMouseDown)
+        }
+        // AppKit calls both monitors on the main thread. Stop scrolling before the next middle press.
         stopClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
-            Task { @MainActor in
+            MainActor.assumeIsolated {
                 self?.stopScrolling()
             }
         }
         stopClickLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
-            Task { @MainActor in
+            MainActor.assumeIsolated {
                 self?.stopScrolling()
             }
             return event
@@ -697,6 +721,11 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
             return false
         }
         return sawMiddleButtonDown
+    }
+
+    private func cocoaLocation(for event: CGEvent) -> CGPoint {
+        guard let primary = NSScreen.screens.first else { return currentPointerLocation() }
+        return WindowHitTest.cocoaPoint(fromCoreGraphics: event.location, primaryScreenMaxY: primary.frame.maxY)
     }
 
     private func currentPointerLocation() -> CGPoint {
