@@ -54,6 +54,10 @@ Move away from the starting point to scroll vertically, horizontally, or diagona
 - **Back & Forward** configures the mouse side buttons. Try Keyboard mode in apps that ignore swipe gestures.
 - **General** offers System, Light, and Dark appearance, launch at login, and an option to hide the menu-bar icon. If you hide it, reopen the app to show it again.
 
+## Troubleshoot Accessibility access
+
+If scrolling does not start, open **More Settings… → Permissions** and check whether **Accessibility access** shows **Granted**. If it shows **Required**, use **Reveal in Finder** to find the running copy of ScrollAnchor, then add that copy in **System Settings → Privacy & Security → Accessibility**. Quit and reopen the app after granting access if the status still shows **Required**.
+
 ## Privacy and permissions
 
 ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigation events, and bring the window under the pointer forward. Preferences are stored locally. The app has no telemetry, updater, or network code.
