@@ -10,7 +10,7 @@ struct ButtonsPane: View {
             Section {
                 Toggle(isOn: $settings.sideButtonsEnabled) {
                     Text("Use the side buttons")
-                    Text("Send Back and Forward to the app under the pointer.")
+                    Text("Send Back and Forward to the active app.")
                 }
             }
 
@@ -27,7 +27,7 @@ struct ButtonsPane: View {
             } header: {
                 Text("Mapping")
             } footer: {
-                Text("Choose Set, then press any mouse button you want to use. Mapping a button already used by the other direction swaps the two.")
+                Text("Choose Set, then press a side button. Left, right, and middle buttons are reserved. Choosing the other direction’s button swaps the two.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -55,7 +55,7 @@ struct ButtonsPane: View {
                     }
                 } label: {
                     Text("Trigger on")
-                    Text("Pressing feels quicker; releasing avoids repeats when a button chatters.")
+                    Text("Choose when to send the navigation command.")
                 }
             }
             .disabled(!settings.sideButtonsEnabled)

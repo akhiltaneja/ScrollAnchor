@@ -18,6 +18,16 @@ struct PermissionsPane: View {
                     Text(PermissionsMonitor.Permission.accessibility.explanation)
                 }
 
+                if permissions.granted {
+                    LabeledContent("Mouse listener") {
+                        if permissions.listenerActive {
+                            Label("Active", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        } else {
+                            Label("Retrying…", systemImage: "arrow.clockwise").foregroundStyle(.orange)
+                        }
+                    }
+                }
+
                 LabeledContent {
                     Button("Open System Settings") {
                         permissions.openSystemSettings()

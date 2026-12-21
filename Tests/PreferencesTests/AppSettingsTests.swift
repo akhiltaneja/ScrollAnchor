@@ -158,6 +158,30 @@ struct AppSettingsTests {
         #expect(settings[button: .forward] == 3)
     }
 
+    @Test func testChangingOneMappingPreservesTheOtherResolvedButton() {
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        defaults.set(4, forKey: "backButtonNumber")
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings[button: .forward] == 3)
+
+        settings.assign(7, to: .back)
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded[button: .back] == 7)
+        #expect(reloaded[button: .forward] == 3)
+    }
+
+    @Test func testSwappingButtonsAppliesOneCompleteMapping() {
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = AppSettings(defaults: defaults)
+        var changes: [[Int]] = []
+        settings.onChange = { [unowned settings] in
+            changes.append([settings[button: .back], settings[button: .forward]])
+        }
+
+        settings.assign(3, to: .forward)
+        #expect(changes == [[4, 3]])
+    }
+
     /// Left, right, and middle are refused: the first two keep Set and Cancel clickable and the
     /// middle button belongs to autoscroll.
     @Test func testReservedButtonsAreRefused() {

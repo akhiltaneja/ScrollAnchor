@@ -22,6 +22,13 @@ final class PermissionsMonitor: ObservableObject {
     }
 
     @Published private(set) var granted: Bool
+    @Published private(set) var listenerActive = false
+
+    var warning: String? {
+        if !granted { return "Autoscroll needs Accessibility access." }
+        if !listenerActive { return "Mouse input is unavailable. ScrollAnchor is retrying." }
+        return nil
+    }
 
     private static let systemSettingsAppURL = URL(
         fileURLWithPath: "/System/Applications/System Settings.app"
@@ -32,10 +39,10 @@ final class PermissionsMonitor: ObservableObject {
         granted = AXIsProcessTrusted()
     }
 
-    func refresh() {
+    func refresh(listenerActive: Bool) {
         let current = AXIsProcessTrusted()
-        guard current != granted else { return }
-        granted = current
+        if current != granted { granted = current }
+        if listenerActive != self.listenerActive { self.listenerActive = listenerActive }
     }
 
     /// Opens the Accessibility list. The deep link only lands on the right pane once System
@@ -65,14 +72,10 @@ final class PermissionsMonitor: ObservableObject {
         }
     }
 
-    func request(_ permission: Permission = .accessibility) {
-        if AXIsProcessTrusted() {
-            openSystemSettings(for: permission)
-        } else {
-            let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
-        }
-        refresh()
+    func requestIfNeeded() {
+        guard !AXIsProcessTrusted() else { return }
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
     }
 
     private static func activateSystemSettings() {

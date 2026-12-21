@@ -37,6 +37,7 @@ let package = Package(
         ),
         .target(
             name: "ButtonGate",
+            dependencies: ["Preferences", "ScrollEngine"],
             path: "Sources/ButtonGate",
             swiftSettings: [
                 .unsafeFlags(["-warnings-as-errors"])
@@ -98,7 +99,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ButtonGateTests",
-            dependencies: ["ButtonGate"],
+            dependencies: ["ButtonGate", "Preferences", "ScrollEngine"],
             path: "Tests/ButtonGateTests"
         ),
         .testTarget(

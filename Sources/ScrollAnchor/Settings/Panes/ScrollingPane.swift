@@ -85,7 +85,7 @@ struct ScrollingPane: View {
 
                     Picker("Size", selection: $settings.markerSize) {
                         ForEach(AppSettings.markerSizes, id: \.self) { size in
-                            Text("\(size) px").tag(size)
+                            Text("\(size) pt").tag(size)
                         }
                     }
 

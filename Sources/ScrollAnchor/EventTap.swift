@@ -10,13 +10,16 @@ import Foundation
 /// inert, it degrades input for the whole session, so `verify()` polls the tap and rebuilds it.
 @MainActor
 final class EventTap {
-    typealias Handler = (CGEventType, CGEvent) -> Unmanaged<CGEvent>?
+    typealias Handler = (CGEventTapProxy, CGEventType, CGEvent) -> Unmanaged<CGEvent>?
 
     /// Called when the system disables the tap, so callers can drop any state that assumed a live
     /// event stream (a latched autoscroll waiting for a button release it will now never see).
     var onDisabled: (() -> Void)?
 
-    private(set) var isInstalled = false
+    var isActive: Bool {
+        guard let tap else { return false }
+        return CFMachPortIsValid(tap) && CGEvent.tapIsEnabled(tap: tap)
+    }
 
     private let eventsOfInterest: [CGEventType]
     private let handler: Handler
@@ -36,16 +39,16 @@ final class EventTap {
             tearDown()
             return false
         }
-        if isInstalled { return true }
+        if isActive { return true }
         // Never stack a second tap on top of a half-built one: the old mach port and run loop
         // source would leak and both taps would see every event.
         tearDown()
 
-        let callback: CGEventTapCallBack = { _, type, event, refcon in
+        let callback: CGEventTapCallBack = { proxy, type, event, refcon in
             guard let refcon else { return Unmanaged.passUnretained(event) }
             let tap = Unmanaged<EventTap>.fromOpaque(refcon).takeUnretainedValue()
             return MainActor.assumeIsolated {
-                tap.dispatch(type: type, event: event)
+                tap.dispatch(proxy: proxy, type: type, event: event)
             }
         }
 
@@ -66,29 +69,28 @@ final class EventTap {
 
         self.tap = tap
         runLoopSource = source
-        isInstalled = true
-        return true
+        return isActive
     }
 
     /// Installs the tap, re-enables it, or rebuilds it — whichever it currently needs. Cheap enough
     /// to call on a timer: everything it touches is a local check.
     func verify() {
         guard AXIsProcessTrusted() else {
-            if isInstalled { onDisabled?() }
+            if tap != nil { onDisabled?() }
             tearDown()
             return
         }
-        guard isInstalled, let tap else {
+        guard let tap else {
             install()
             return
         }
-        guard !CGEvent.tapIsEnabled(tap: tap) else { return }
+        guard !isActive else { return }
 
         onDisabled?()
-        CGEvent.tapEnable(tap: tap, enable: true)
+        if CFMachPortIsValid(tap) { CGEvent.tapEnable(tap: tap, enable: true) }
         // A tap the system tore down rather than merely disabled will not come back this way, and
         // leaving it dead means the mouse stays broken until the next launch.
-        if !CGEvent.tapIsEnabled(tap: tap) {
+        if !isActive {
             rebuild()
         }
     }
@@ -108,10 +110,9 @@ final class EventTap {
             CFMachPortInvalidate(tap)
             self.tap = nil
         }
-        isInstalled = false
     }
 
-    private func dispatch(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    private func dispatch(proxy: CGEventTapProxy, type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             onDisabled?()
             if let tap {
@@ -119,7 +120,7 @@ final class EventTap {
             }
             return nil
         }
-        return handler(type, event)
+        return handler(proxy, type, event)
     }
 
     /// The two `tapDisabledBy…` types are deliberately absent: their raw values sit at the top of

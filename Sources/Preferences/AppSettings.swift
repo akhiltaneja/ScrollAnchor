@@ -151,18 +151,6 @@ public final class AppSettings: ObservableObject {
         set { write(newValue, to: keys.navigationMethod) }
     }
 
-    /// Private because the setters take a button without validating it. `assign(_:to:)` is the way
-    /// in: it rejects buttons the tap cannot claim and keeps the two directions on separate ones.
-    private var backButton: Int {
-        get { sideButtons.back }
-        set { write(newValue, to: keys.backButton) }
-    }
-
-    private var forwardButton: Int {
-        get { sideButtons.forward }
-        set { write(newValue, to: keys.forwardButton) }
-    }
-
     /// Resolved as a pair, so neither direction can fall back onto the button the other uses.
     private var sideButtons: SideButtonMapping {
         SideButtons.resolve(
@@ -177,29 +165,32 @@ public final class AppSettings: ObservableObject {
     }
 
     public subscript(button direction: NavigationDirection) -> Int {
-        get {
-            switch direction {
-            case .back: backButton
-            case .forward: forwardButton
-            }
-        }
-        set {
-            switch direction {
-            case .back: backButton = newValue
-            case .forward: forwardButton = newValue
-            }
+        switch direction {
+        case .back: sideButtons.back
+        case .forward: sideButtons.forward
         }
     }
 
-    /// Maps a button to a direction. A button already used by the other direction trades places
-    /// rather than ending up mapped twice.
+    /// Save both resolved buttons together. A fallback can otherwise change when its
+    /// neighbor moves, even though the user only edited one direction.
     public func assign(_ button: Int, to direction: NavigationDirection) {
         guard Self.isAssignable(button) else { return }
-        let opposite = direction.opposite
-        if self[button: opposite] == button {
-            self[button: opposite] = self[button: direction]
+        let current = sideButtons
+        let back: Int
+        let forward: Int
+        switch direction {
+        case .back:
+            back = button
+            forward = button == current.forward ? current.back : current.forward
+        case .forward:
+            forward = button
+            back = button == current.back ? current.forward : current.back
         }
-        self[button: direction] = button
+
+        objectWillChange.send()
+        defaults[keys.backButton] = back
+        defaults[keys.forwardButton] = forward
+        onChange?()
     }
 
     public nonisolated static func isAssignable(_ button: Int) -> Bool {

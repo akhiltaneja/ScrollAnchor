@@ -1,4 +1,5 @@
 import Testing
+import Preferences
 @testable import ButtonGate
 
 struct ButtonGateTests {
@@ -57,5 +58,42 @@ struct ButtonGateTests {
         gate.reset()
 
         #expect(gate.release(button: 2, fallback: .swallow) == .swallow)
+    }
+
+    @Test func sideButtonFiresOnceEvenIfTriggerSettingChanges() {
+        var gate = ButtonGate()
+        #expect(gate.pressSideButton(3, direction: .back, triggerOnPress: true) == .navigate(.back))
+        #expect(gate.drag(button: 3) == .swallow)
+        #expect(gate.release(button: 3) == .swallow)
+        #expect(gate.pressSideButton(4, direction: .forward, triggerOnPress: false) == .swallow)
+        #expect(gate.drag(button: 4) == .swallow)
+        #expect(gate.release(button: 4) == .navigate(.forward))
+        #expect(gate.release(button: 4) == .passThrough)
+    }
+
+    @Test func unmappedButtonRemainsPassedThroughForWholeClick() {
+        var gate = ButtonGate()
+        #expect(gate.pressSideButton(3, direction: nil, triggerOnPress: true) == .passThrough)
+        #expect(gate.drag(button: 3) == .passThrough)
+        #expect(gate.release(button: 3) == .passThrough)
+    }
+
+    @Test func recordingTwoOverlappingButtonsConsumesBothReleases() {
+        var gate = ButtonGate()
+        _ = gate.press(button: 2, action: .swallow)
+        _ = gate.press(button: 8, action: .swallow)
+        #expect(gate.drag(button: 2) == .swallow)
+        #expect(gate.release(button: 2) == .swallow)
+        #expect(gate.release(button: 8) == .swallow)
+    }
+
+    @Test func middleDragsRequireAnOwnedPress() {
+        var gate = ButtonGate()
+        #expect(gate.drag(button: 2) == .passThrough)
+        _ = gate.press(button: 2, action: .middle)
+        #expect(gate.drag(button: 2) == .middle)
+        gate.reset()
+        #expect(gate.drag(button: 2) == .passThrough)
+        #expect(gate.release(button: 2) == .passThrough)
     }
 }

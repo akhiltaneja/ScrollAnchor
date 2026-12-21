@@ -13,13 +13,6 @@ public enum NavigationDirection: Hashable, CaseIterable, Identifiable {
 
     public var id: Self { self }
 
-    public var opposite: NavigationDirection {
-        switch self {
-        case .back: .forward
-        case .forward: .back
-        }
-    }
-
     public var title: String {
         switch self {
         case .back: "Back"

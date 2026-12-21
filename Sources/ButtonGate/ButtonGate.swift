@@ -1,19 +1,13 @@
-/// Remembers what the event tap did with each button press so the matching release can be
-/// decided from that record rather than from whatever the current settings happen to say.
-///
-/// Re-deriving the release decision is what leaks unmatched events: a press delivered to the app
-/// under the pointer whose release is swallowed leaves that app holding a button down forever,
-/// and the reverse hands it a release it never asked for. Both are reachable by toggling a
-/// setting, remapping a button, or clicking fast enough to cross a replay guard window.
+import Preferences
 
-/// What the tap did, or should do, with one half of a click.
 public enum ButtonAction: Equatable {
-    /// Hand the event on to the app under the pointer.
     case passThrough
-    /// Keep the event; the app under the pointer never sees it.
     case swallow
+    case middle
+    case navigate(NavigationDirection)
 }
 
+/// Keep each drag and release paired with its press, even across settings changes.
 public struct ButtonGate {
     private var pressed: [Int64: ButtonAction] = [:]
 
@@ -24,7 +18,24 @@ public struct ButtonGate {
         return action
     }
 
-    public mutating func release(button: Int64, fallback: ButtonAction) -> ButtonAction {
+    /// A navigation press owns the whole click, but fires on exactly one edge.
+    public mutating func pressSideButton(
+        _ button: Int64, direction: NavigationDirection?, triggerOnPress: Bool
+    ) -> ButtonAction {
+        guard let direction else { return press(button: button, action: .passThrough) }
+        pressed[button] = triggerOnPress ? .swallow : .navigate(direction)
+        return triggerOnPress ? .navigate(direction) : .swallow
+    }
+
+    public func drag(button: Int64) -> ButtonAction {
+        switch pressed[button] {
+        case nil, .passThrough: .passThrough
+        case .middle: .middle
+        case .navigate, .swallow: .swallow
+        }
+    }
+
+    public mutating func release(button: Int64, fallback: ButtonAction = .passThrough) -> ButtonAction {
         pressed.removeValue(forKey: button) ?? fallback
     }
 

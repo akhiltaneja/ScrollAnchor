@@ -23,9 +23,9 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(min: 150, ideal: 176, max: 220)
         } detail: {
             VStack(spacing: 0) {
-                if !permissions.granted, pane != .permissions {
+                if let warning = permissions.warning, pane != .permissions {
                     HStack(spacing: 10) {
-                        Label("Autoscroll needs Accessibility access.", systemImage: "exclamationmark.triangle")
+                        Label(warning, systemImage: "exclamationmark.triangle")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                         Spacer(minLength: 8)

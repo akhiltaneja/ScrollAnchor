@@ -7,14 +7,6 @@ import WindowHitTest
 
 @MainActor
 private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    /// What became of a middle-button press the tap swallowed.
-    private enum MiddlePress {
-        /// Still undecided: replayed as an ordinary click if the press ends without scrolling.
-        case pending(CGEvent)
-        /// Spent on scrolling, so only its release is left to swallow.
-        case consumed
-    }
-
     private let settings = AppSettings()
     private let permissions = PermissionsMonitor()
     private let indicator = ScrollIndicatorWindow()
@@ -27,50 +19,30 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
 
     private var eventTap: EventTap!
     private var healthTimer: DispatchSourceTimer?
-    private var accessibilityPromptedThisRun = false
-    /// Observe stop clicks while scrolling is latched and let AppKit deliver them normally.
-    private var stopClickMonitor: Any?
-    private var stopClickLocalMonitor: Any?
-
-    private var scrollMode = ScrollMode.clickToToggle
+    private var gesture = MiddleGesture(mode: .clickToToggle)
+    private var buttonGate = ButtonGate()
     private var scroll = ScrollEngine()
     private var scrollTimer: DispatchSourceTimer?
+    private var pendingRaise: Progress?
     private var anchor: CGPoint?
-    private var isActive = false
     private var sawMiddleButtonDown = false
     private var armedScrollStart: DispatchWorkItem?
-    private var verticalStartTimer: DispatchSourceTimer?
-    /// Button whose release still has to be swallowed after it was captured as a mapping.
-    private var recordedButton: Int64?
-    private var middlePress: MiddlePress?
-    private var lastMiddleReplay: Date?
-    /// Mapped navigation buttons currently held down, so their release can be swallowed too.
-    private var heldNavigationButtons: Set<Int64> = []
-    /// Latches each press's tap decision so the matching release follows it instead of
-    /// re-deriving from whatever the settings and replay window happen to say at that moment.
-    private var buttonGate = ButtonGate()
 
     private static let middleButton: Int64 = 2
     private static let scrollTick = DispatchTimeInterval.milliseconds(16)
-    /// Stamped on the middle clicks ScrollAnchor replays so the tap recognizes its own work coming back
-    /// around instead of treating it as a fresh press.
-    private static let eventSignature: Int64 = 0x57_49_4E_4D
-    /// Backstop for the signature. If a replayed click ever lost its mark, treating presses this
-    /// soon after a replay as ordinary clicks is what keeps it from replaying itself forever.
-    private static let replayGuardWindow: TimeInterval = 0.2
     /// Hold-to-scroll waits about a frame before engaging, which is short enough to feel immediate
     /// and long enough that an ordinary middle click passes through without the indicator blinking.
     private static let holdToScrollDelay: TimeInterval = 0.02
 
-    private var holdToStart: Bool { scrollMode == .holdToStart }
-    private var holdToStartDelay: TimeInterval { settings.holdToStartDelay }
-
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
-        eventTap = EventTap(eventsOfInterest: [.otherMouseDown, .otherMouseUp]) { [weak self] type, event in
+        let mouseEvents: [CGEventType] = [
+            .leftMouseDown, .rightMouseDown, .otherMouseDown, .otherMouseDragged, .otherMouseUp
+        ]
+        eventTap = EventTap(eventsOfInterest: mouseEvents) { [weak self] proxy, type, event in
             guard let self else { return Unmanaged.passUnretained(event) }
-            return handleEvent(type: type, event: event)
+            return handleEvent(proxy: proxy, type: type, event: event)
         }
         eventTap.onDisabled = { [weak self] in
             self?.resetEventState()
@@ -94,9 +66,9 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
         // Prompt after the run loop is spinning; asking during didFinishLaunching often swallows
         // the system dialogs.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-            self?.requestPermissions()
+            self?.permissions.requestIfNeeded()
         }
-        eventTap.install()
+        checkHealth()
         startHealthTimer()
     }
 
@@ -298,10 +270,12 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     }
 
     private func applySettings() {
-        if scrollMode != settings.scrollMode {
+        if gesture.mode != settings.scrollMode {
             stopScrolling()
-            claimMiddlePress()
-            scrollMode = settings.scrollMode
+            gesture = MiddleGesture(mode: settings.scrollMode)
+        }
+        if !settings.sideButtonsEnabled, recorder.listeningFor != nil {
+            recorder.cancel()
         }
         settingsController.applyAppearance(settings.settingsAppearance)
         indicator.configure(
@@ -330,21 +304,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
 
     // MARK: - Permissions and health
 
-    /// Ask for Accessibility. A modifying event tap is authorized via this grant on modern macOS.
-    @objc private func requestPermissions() {
-        if !AXIsProcessTrusted(), !accessibilityPromptedThisRun {
-            accessibilityPromptedThisRun = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                guard let self, !AXIsProcessTrusted() else { return }
-                self.permissions.request()
-            }
-        }
-        checkHealth()
-    }
-
-    /// One timer covers waiting for the grant and watching a live tap for the silent death macOS
-    /// inflicts on it. Everything it calls is a local check, so the interval costs nothing
-    /// measurable while idle.
+    /// Check for permission changes and recover a disabled listener without prompting again.
     private func startHealthTimer() {
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now() + .seconds(1), repeating: .seconds(2), leeway: .milliseconds(500))
@@ -356,12 +316,8 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     }
 
     @objc private func checkHealth() {
-        if !AXIsProcessTrusted(), !accessibilityPromptedThisRun {
-            accessibilityPromptedThisRun = true
-            permissions.request()
-        }
         eventTap.verify()
-        permissions.refresh()
+        permissions.refresh(listenerActive: eventTap.isActive)
     }
 
     private func observeSystemEvents() {
@@ -399,296 +355,175 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     @objc private func systemDidResume() {
         resetEventState()
         eventTap.rebuild()
-        permissions.refresh()
+        permissions.refresh(listenerActive: eventTap.isActive)
     }
 
     /// Drops everything that was waiting on an event stream we are no longer sure of. Releases seen
     /// before the tap went away will never arrive, so nothing may stay latched on one.
     private func resetEventState() {
         stopScrolling()
-        heldNavigationButtons.removeAll()
         buttonGate.reset()
-        recordedButton = nil
-        middlePress = nil
+        if recorder.listeningFor != nil { recorder.cancel() }
     }
 
     // MARK: - Event handling
 
-    /// Runs on the main thread with system-wide input delivery held up behind it, so everything it
-    /// touches has to be a local, non-blocking call.
-    private func handleEvent(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
-        // A middle click ScrollAnchor is replaying, on its way back out to the app under the pointer.
-        if event.getIntegerValueField(.eventSourceUserData) == Self.eventSignature {
-            return Unmanaged.passUnretained(event)
+    /// The tap already sees button presses in order. Always pass primary clicks along,
+    /// including the click that ends a scroll or cancels a pending gesture.
+    private func handleEvent(
+        proxy: CGEventTapProxy, type: CGEventType, event: CGEvent
+    ) -> Unmanaged<CGEvent>? {
+        let pass = Unmanaged.passUnretained(event)
+        if type == .leftMouseDown || type == .rightMouseDown {
+            stopScrolling()
+            return pass
         }
 
         let button = event.getIntegerValueField(.mouseEventButtonNumber)
-        let isDown = type == .otherMouseDown
-
-        if consumeForRecording(isDown: isDown, button: button) { return nil }
-
-        if !isDown, heldNavigationButtons.contains(button) {
-            // The press was swallowed under the mapping in force at the time. Honor that record
-            // rather than the current mapping, which may have changed while the button was held.
-            return handleNavigationButton(navigation.direction(for: button), button: button, isDown: isDown)
-        }
-
-        if navigation.enabled, let direction = navigation.direction(for: button) {
-            return handleNavigationButton(direction, button: button, isDown: isDown)
-        }
-
-        guard button == Self.middleButton else { return Unmanaged.passUnretained(event) }
-        return handleMiddleButton(isDown: isDown, event: event)
-    }
-
-    /// Both halves of a mapped click are swallowed. Letting one through leaves the app under the
-    /// pointer with an unmatched press or release, and browsers that act on buttons 4 and 5
-    /// themselves would navigate a second time on top of the swipe ScrollAnchor just sent.
-    private func handleNavigationButton(
-        _ direction: NavigationDirection?,
-        button: Int64,
-        isDown: Bool
-    ) -> Unmanaged<CGEvent>? {
-        // Mapped buttons never reach the click monitors used by the hold modes.
-        if scrollMode != .clickToToggle {
-            stopScrolling()
-        }
-
-        if isDown {
-            heldNavigationButtons.insert(button)
-            if let direction, navigation.triggerOnMouseDown {
-                navigation.perform(direction)
-            }
-        } else if heldNavigationButtons.remove(button) != nil, !navigation.triggerOnMouseDown {
-            // Step 9: toggling the feature off mid-hold must not navigate.
-            if let direction, navigation.enabled {
-                navigation.perform(direction)
-            }
-        }
-        return nil
-    }
-
-    /// The middle button is always swallowed here and handed back later, if at all. Letting the
-    /// press through as it happens means every scroll also leaves a middle click under the pointer,
-    /// which in a browser opens a tab each time you finish scrolling. Holding it back costs nothing
-    /// — a middle click that turns out to be just a click is replayed on release, which is when
-    /// apps act on it anyway.
-    private func handleMiddleButton(isDown: Bool, event: CGEvent) -> Unmanaged<CGEvent>? {
-        if isDown {
-            // Remember whether to pass the release through even if settings change mid-click.
-            let action: ButtonAction = scrollMode != .clickToToggle && isReplayEcho() ? .passThrough : .swallow
-            guard buttonGate.press(button: Self.middleButton, action: action) == .swallow else {
-                return Unmanaged.passUnretained(event)
-            }
-            if isActive {
-                stopScrolling()
-                middlePress = .consumed
+        let action: ButtonAction
+        switch type {
+        case .otherMouseDown:
+            if recorder.listeningFor != nil {
+                _ = buttonGate.press(button: button, action: .swallow)
+                _ = recorder.record(button)
                 return nil
             }
-
-            middlePress = event.copy().map(MiddlePress.pending)
-            if scrollMode == .clickToToggle {
-                armVerticalStart(from: cocoaLocation(for: event), target: event.location)
+            if button == Self.middleButton {
+                action = buttonGate.press(button: button, action: .middle)
             } else {
-                armScrollStart(anchor: currentPointerLocation(), target: event.location)
+                let direction = navigation.enabled ? navigation.direction(for: button) : nil
+                if gesture.mode == .holdToStart || (gesture.mode == .holdToScroll && direction != nil) {
+                    stopScrolling()
+                }
+                action = buttonGate.pressSideButton(
+                    button, direction: direction, triggerOnPress: navigation.triggerOnMouseDown
+                )
+            }
+        case .otherMouseDragged:
+            action = buttonGate.drag(button: button)
+        case .otherMouseUp:
+            action = buttonGate.release(button: button)
+        default:
+            return pass
+        }
+
+        switch action {
+        case .passThrough:
+            return pass
+        case .swallow:
+            return nil
+        case .navigate(let direction):
+            // Cancel a pending release action if its mapping was removed or reassigned.
+            if navigation.enabled, navigation.direction(for: button) == direction {
+                navigation.perform(direction)
             }
             return nil
+        case .middle:
+            break
         }
 
-        guard buttonGate.release(button: Self.middleButton, fallback: .swallow) == .swallow else {
-            return Unmanaged.passUnretained(event)
+        let result: MiddleGesture.Action
+        switch type {
+        case .otherMouseDown:
+            guard let down = event.copy() else {
+                _ = buttonGate.press(button: button, action: .passThrough)
+                return pass
+            }
+            result = gesture.press(down)
+        case .otherMouseDragged:
+            result = gesture.move(to: event.location, engine: scroll)
+        case .otherMouseUp:
+            cancelArmedScrollStart()
+            result = gesture.release(at: event.location, engine: scroll)
+        default:
+            return pass
         }
-        // Catch a qualifying move immediately before release, between timer samples.
-        if scrollMode == .clickToToggle, case .pending(let down) = middlePress {
-            startVerticalScrollIfNeeded(from: cocoaLocation(for: down), to: cocoaLocation(for: event), target: down.location)
-        }
-        let press = middlePress
-        middlePress = nil
-        switch scrollMode {
-        case .clickToToggle: cancelArmedScrollStart()
-        case .holdToScroll: stopScrolling()
-        case .holdToStart: cancelArmedScrollStart()
-        }
-        if case .pending(let down) = press {
-            replayMiddleClick(down: down, up: event)
+
+        switch result {
+        case .none: break
+        case .armHold: armScrollStart()
+        case .start(let anchor, let target): startScrolling(anchor: anchor, target: target)
+        case .stop: stopScrolling()
+        case .click(let down):
+            stopScrolling()
+            // Insert the saved press immediately before the real release, downstream
+            // of this tap. Neither event can re-enter the gesture recognizer.
+            down.tapPostEvent(proxy)
+            return pass
         }
         return nil
-    }
-
-    /// Marks the swallowed press as spent, so releasing the button no longer replays it as a click.
-    private func claimMiddlePress() {
-        if case .pending = middlePress {
-            middlePress = .consumed
-        }
-    }
-
-    private func isReplayEcho() -> Bool {
-        guard let lastMiddleReplay else { return false }
-        return Date().timeIntervalSince(lastMiddleReplay) < Self.replayGuardWindow
-    }
-
-    private func replayMiddleClick(down: CGEvent, up: CGEvent) {
-        guard let up = up.copy() else { return }
-        lastMiddleReplay = Date()
-        for event in [down, up] {
-            event.setIntegerValueField(.eventSourceUserData, value: Self.eventSignature)
-        }
-        // Posted after the callback returns, both to keep the tap quick and to stay clear of
-        // injecting into the stream the window server is still handing us.
-        DispatchQueue.main.async {
-            down.post(tap: .cgSessionEventTap)
-            up.post(tap: .cgSessionEventTap)
-        }
-    }
-
-    /// Feeds a press to the settings window while it is waiting to learn a button, and keeps both
-    /// halves of that click from reaching any app. Presses it cannot map — the middle button, which
-    /// autoscroll owns — are swallowed too, so nothing fires while the user is aiming at a button.
-    private func consumeForRecording(isDown: Bool, button: Int64) -> Bool {
-        guard recorder.listeningFor != nil || recordedButton == button else { return false }
-
-        if isDown {
-            recordedButton = button
-            _ = recorder.record(button)
-            return true
-        }
-        if recordedButton == button {
-            recordedButton = nil
-            return true
-        }
-        return false
     }
 
     // MARK: - Autoscroll
 
-    private func armVerticalStart(from start: CGPoint, target: CGPoint) {
-        cancelArmedScrollStart()
-        let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + Self.scrollTick, repeating: Self.scrollTick, leeway: .milliseconds(2))
-        timer.setEventHandler { [weak self] in
-            guard let self else { return }
-            startVerticalScrollIfNeeded(from: start, to: currentPointerLocation(), target: target)
-        }
-        verticalStartTimer = timer
-        timer.resume()
-    }
-
-    private func startVerticalScrollIfNeeded(from start: CGPoint, to pointer: CGPoint, target: CGPoint) {
-        guard case .pending = middlePress,
-              let anchor = scroll.verticalActivationAnchor(from: start, to: pointer) else { return }
-        startScrolling(anchor: anchor, target: target)
-    }
-
-    /// The hold modes wait before scrolling: hold-to-start waits for the
-    /// user's latch delay, hold-to-scroll for a single frame. The anchor stays where the button
-    /// went down either way, so the wait costs no accuracy.
-    private func armScrollStart(anchor: CGPoint, target: CGPoint) {
+    private func armScrollStart() {
         cancelArmedScrollStart()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             armedScrollStart = nil
-            startScrolling(anchor: anchor, target: target)
+            if case .start(let anchor, let target) = gesture.holdElapsed() {
+                startScrolling(anchor: anchor, target: target)
+            }
         }
         armedScrollStart = work
-        let delay = holdToStart ? holdToStartDelay : Self.holdToScrollDelay
+        let delay = gesture.mode == .holdToStart ? settings.holdToStartDelay : Self.holdToScrollDelay
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func cancelArmedScrollStart() {
         armedScrollStart?.cancel()
         armedScrollStart = nil
-        verticalStartTimer?.cancel()
-        verticalStartTimer = nil
     }
 
     private func startScrolling(anchor: CGPoint, target: CGPoint) {
-        guard eventTap.isInstalled, !isActive else { return }
-
-        cancelArmedScrollStart()
-        self.anchor = anchor
-        isActive = true
-        sawMiddleButtonDown = false
-        scroll.reset()
-        indicator.show(at: anchor)
-        if scrollMode != .holdToScroll {
-            // A latched gesture has already spent the press.
-            claimMiddlePress()
-            startStopClickMonitor()
-        }
-
-        scrollTimer?.cancel()
+        // Defer window server work until after the input callback. A click or reset
+        // before the first tick cancels the timer without flashing the indicator.
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now(), repeating: Self.scrollTick, leeway: .milliseconds(2))
         timer.setEventHandler { [weak self] in
-            self?.emitScrollTick()
+            guard let self, gesture.isActive else { return }
+            if self.anchor == nil {
+                guard let primary = NSScreen.screens.first else {
+                    stopScrolling()
+                    return
+                }
+                let point = WindowHitTest.cocoaPoint(fromCoreGraphics: anchor, primaryScreenMaxY: primary.frame.maxY)
+                self.anchor = point
+                indicator.show(at: point)
+                pendingRaise = WindowRaiser.raiseWindow(at: target)
+            }
+            emitScrollTick()
         }
         scrollTimer = timer
         timer.resume()
-
-        // Raising the window talks to another process over the Accessibility API and can stall for
-        // as long as that process takes to answer, so it never runs inline with the event.
-        WindowRaiser.raiseWindow(at: target)
     }
 
     private func stopScrolling() {
+        gesture.cancel()
         cancelArmedScrollStart()
-        guard isActive else { return }
+        guard let scrollTimer else { return }
 
-        stopStopClickMonitor()
-        scrollTimer?.cancel()
-        scrollTimer = nil
+        pendingRaise?.cancel()
+        pendingRaise = nil
+        scrollTimer.cancel()
+        self.scrollTimer = nil
         anchor = nil
         sawMiddleButtonDown = false
-        isActive = false
         scroll.reset()
         indicator.hide()
     }
 
-    private func startStopClickMonitor() {
-        stopStopClickMonitor()
-        var mask: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
-        if holdToStart {
-            mask.insert(.otherMouseDown)
-        }
-        // AppKit calls both monitors on the main thread. Stop scrolling before the next middle press.
-        stopClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.stopScrolling()
-            }
-        }
-        stopClickLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: mask) { [weak self] event in
-            MainActor.assumeIsolated {
-                self?.stopScrolling()
-            }
-            return event
-        }
-    }
-
-    private func stopStopClickMonitor() {
-        if let stopClickMonitor {
-            NSEvent.removeMonitor(stopClickMonitor)
-            self.stopClickMonitor = nil
-        }
-        if let stopClickLocalMonitor {
-            NSEvent.removeMonitor(stopClickLocalMonitor)
-            self.stopClickLocalMonitor = nil
-        }
-    }
-
     private func emitScrollTick() {
-        guard isActive, let anchor else { return }
+        guard let anchor else { return }
         guard !shouldEndOnButtonRelease() else {
             stopScrolling()
             return
         }
 
-        let pointer = currentPointerLocation()
+        let pointer = NSEvent.mouseLocation
         indicator.updatePointerPosition(pointer)
         let offset = CGVector(dx: pointer.x - anchor.x, dy: pointer.y - anchor.y)
         guard let delta = scroll.tick(offset: offset) else { return }
-
-        // The press moved something, so it was a scroll rather than a click.
-        claimMiddlePress()
 
         guard let scrollEvent = CGEvent(
             scrollWheelEvent2Source: nil,
@@ -701,6 +536,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
             return
         }
 
+        gesture.didScroll()
         scrollEvent.post(tap: .cgSessionEventTap)
     }
 
@@ -713,7 +549,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     /// as up for the whole scroll; waiting to see it down first means a source that cannot see it
     /// simply never votes, rather than cutting every scroll short.
     private func shouldEndOnButtonRelease() -> Bool {
-        guard scrollMode == .holdToScroll else { return false }
+        guard gesture.mode == .holdToScroll else { return false }
         let isDown = CGEventSource.buttonState(.hidSystemState, button: .center)
             || CGEventSource.buttonState(.combinedSessionState, button: .center)
         if isDown {
@@ -721,15 +557,6 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
             return false
         }
         return sawMiddleButtonDown
-    }
-
-    private func cocoaLocation(for event: CGEvent) -> CGPoint {
-        guard let primary = NSScreen.screens.first else { return currentPointerLocation() }
-        return WindowHitTest.cocoaPoint(fromCoreGraphics: event.location, primaryScreenMaxY: primary.frame.maxY)
-    }
-
-    private func currentPointerLocation() -> CGPoint {
-        NSEvent.mouseLocation
     }
 }
 

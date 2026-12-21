@@ -38,13 +38,13 @@ open dist/ScrollAnchor.app
 2. Click the ScrollAnchor menu-bar icon for scroll mode, speed, and indicator placement. Choose **More Settings…** for the full settings window.
 3. On a long page, hold the middle button and move the pointer up or down. Release the button to keep scrolling. Left, right, or middle click to stop.
 
-The build script ad-hoc signs the app for local use. If autoscroll stops working after a rebuild, remove the old entry from Accessibility, add the current app, and enable it. Quit and reopen ScrollAnchor if access still shows as required.
+The build script ad-hoc signs the app for local use. If autoscroll stops working after a rebuild, remove the old entry from Accessibility, add the current app, and enable it. In **More Settings → Permissions**, check that Accessibility is **Granted** and the mouse listener is **Active**. ScrollAnchor retries automatically. If it still shows **Required** or **Retrying…** after a few seconds, quit and reopen the app.
 
 ## Controls
 
 | Mode | How it works |
 | --- | --- |
-| **Vertical Gesture** | Hold the middle button and move up or down. Release to keep scrolling in any direction. A plain middle-click reaches the app normally. Left, right, or middle click stops scrolling, and left and right clicks still reach the app. |
+| **Vertical Gesture** | Hold the middle button and move more than 12 points up or down. Vertical movement must exceed horizontal movement. Release to keep scrolling in any direction. A plain middle-click reaches the app normally. Left, right, or middle click stops scrolling, and left and right clicks still reach the app. |
 | **Hold to Scroll** | Hold the middle button to scroll. Release to stop. A short middle-click goes to the app under the pointer. |
 | **Hold to Start** | Hold the middle button for the configured delay, then release it and keep scrolling. A subsequent click stops scrolling. Left and right clicks also reach the app under the pointer. |
 
@@ -60,7 +60,7 @@ If scrolling does not start, open **More Settings… → Permissions** and check
 
 ## Privacy and permissions
 
-ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigation events, and bring the window under the pointer forward. Preferences are stored locally. The app has no telemetry, updater, or network code.
+ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigation events, and bring the window under the pointer forward. The mouse listener checks left and right presses to stop scrolling and passes them through. It holds a middle press in memory until it can distinguish a click from a scroll, then forwards ordinary clicks on release. Preferences are stored locally. The app has no telemetry, updater, or network code.
 
 ## Tests
 
@@ -68,11 +68,11 @@ ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigat
 ./scripts/test.sh
 ```
 
-For a desktop smoke test, start and stop each scroll mode on a long page. In Vertical Gesture mode, confirm a plain middle-click still opens a link in a new tab and a horizontal-only drag leaves autoscroll off. After starting with a vertical drag, test stopping with each of the three mouse buttons. Verify horizontal scrolling in a wide document. In pointer replacement mode, check that the normal pointer returns when scrolling stops.
+Automated tests simulate button sequences without sending input to other apps. For a desktop smoke test, start and stop each scroll mode on a long page. In Vertical Gesture mode, confirm a plain middle-click still opens a link in a new tab and a horizontal-only drag leaves autoscroll off. After starting with a vertical drag, test stopping with each of the three mouse buttons. Verify horizontal scrolling in a wide document. In pointer replacement mode, check that the normal pointer returns when scrolling stops.
 
 ## Source and license
 
-ScrollAnchor is derived from [WinMice by Anibal Ribeiro][upstream] at commit `bf11e48e4853d7556995c81d663a664e8e1dce1c`. WinMice is based on VectorScroll by sowyu. ScrollAnchor retains the upstream scrolling engine and event handling, adds click-to-toggle scrolling, indicator options, native light and dark settings, and menu-bar shortcuts, and removes the Sparkle updater.
+ScrollAnchor is derived from [WinMice by Anibal Ribeiro][upstream] at commit `bf11e48e4853d7556995c81d663a664e8e1dce1c`. WinMice is based on VectorScroll by sowyu. ScrollAnchor retains the upstream scrolling engine and event handling, adds vertical gesture activation, indicator options, native light and dark settings, and menu-bar shortcuts, and removes the Sparkle updater.
 
 The [MIT license](LICENSE) and [third-party notices](NOTICES.md) are included in the repository and app bundle.
 
