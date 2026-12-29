@@ -6,9 +6,25 @@
 
 <p align="center">Middle-click autoscroll for macOS</p>
 
-Hold your mouse wheel down and move the pointer up or down to start autoscrolling. Once scrolling starts, release the wheel and move the pointer in any direction. The farther you move from the starting point, the faster you scroll. Click the wheel again, or left- or right-click, to stop.
+<p align="center">
+  <a href="https://github.com/akhiltaneja/ScrollAnchor/releases/latest/download/ScrollAnchor.zip"><img src="docs/download-macos.svg" width="276" alt="Download ScrollAnchor for macOS"></a>
+  <br>
+  Apple Silicon (M-series) · macOS 14 or later · <a href="https://github.com/akhiltaneja/ScrollAnchor/releases/latest">Release notes</a>
+</p>
 
-ScrollAnchor is a native Swift menu-bar app for Apple Silicon Macs running **macOS 14 or later**. It uses Apple frameworks and builds without external packages.
+## Get started
+
+1. **[Download ScrollAnchor.zip](https://github.com/akhiltaneja/ScrollAnchor/releases/latest/download/ScrollAnchor.zip)**. This is the complete app. GitHub’s green **Code → Download ZIP** button gives you the source code.
+2. **Install the app.** In Finder, open **Downloads** and double-click the ZIP if it hasn’t already expanded. Drag **ScrollAnchor** into **Applications**, then open it from there. Quit any older copy first.
+3. **Allow mouse control.** In **System Settings → Privacy & Security → Accessibility**, turn on **ScrollAnchor**. If it’s missing, click **+** and select **Applications → ScrollAnchor**. Only grant [Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac) to apps you trust.
+
+**If macOS blocks the first launch**, check the message. Apple hasn’t notarized this build. If the warning says Apple can’t verify the app and you trust the download, see [Apple’s instructions for opening it](https://support.apple.com/en-us/102445). Stop if macOS reports malware or damage.
+
+## Try it
+
+Open a long webpage. Hold down the scroll wheel and glide up or down, then release it. Move farther from the starting point to speed up, or return to it to pause. **Click left, right, or middle to stop.** A plain middle-click still opens links in a new tab.
+
+Look for the round arrow icon in the **menu bar** at the top of the screen. Choose **More Settings…** to change how scrolling works or open **General → Software Update** to enable automatic updates.
 
 ## Screenshots
 
@@ -22,23 +38,6 @@ ScrollAnchor is a native Swift menu-bar app for Apple Silicon Macs running **mac
     <td valign="top"><img src="docs/screenshots/general-dark.png" width="420" alt="General settings in Dark appearance with update, startup, and menu bar controls"></td>
   </tr>
 </table>
-
-## Build and run
-
-Install Xcode or the Xcode Command Line Tools with **Swift 6**, then run:
-
-```sh
-git clone https://github.com/akhiltaneja/ScrollAnchor.git
-cd ScrollAnchor
-./scripts/build-app.sh
-open dist/ScrollAnchor.app
-```
-
-1. In **System Settings → Privacy & Security → Accessibility**, turn on **ScrollAnchor**. If it is missing, click **+** and select the app you just built.
-2. Click the ScrollAnchor menu-bar icon for scroll mode, speed, and indicator placement. Choose **More Settings…** for the full settings window.
-3. On a long page, hold the middle button and move the pointer up or down. Release the button to keep scrolling. Left, right, or middle click to stop.
-
-The build script ad-hoc signs the app for local use. If autoscroll stops working after a rebuild, remove the old entry from Accessibility, add the current app, and enable it. In **More Settings → Permissions**, check that Accessibility is **Granted** and the mouse listener is **Active**. ScrollAnchor retries automatically. If it still shows **Required** or **Retrying…** after a few seconds, quit and reopen the app.
 
 ## Controls
 
@@ -64,17 +63,30 @@ Use **Check for Updates…** in the menu bar or **More Settings… → General �
 - **Automatically install updates** also downloads and installs new signed releases after scheduled checks. ScrollAnchor waits if you’re scrolling or mapping a button and restarts after installation. Turning off checks disables automatic installation too.
 - For manual installation, read the release notes and choose **Install and Restart**.
 
-Updates come from [GitHub Releases](https://github.com/akhiltaneja/ScrollAnchor/releases). A commit alone won’t trigger an update. Until the first signed release is published, the app shows “No published update feed yet.” See the [release guide](docs/RELEASING.md) for signing and publishing.
+Updates come from [GitHub Releases](https://github.com/akhiltaneja/ScrollAnchor/releases). Only published releases trigger updates. See the [release guide](docs/RELEASING.md) for signing and publishing.
 
 ## Troubleshoot Accessibility access
 
-If scrolling does not start, open **More Settings… → Permissions** and check whether **Accessibility access** shows **Granted**. If it shows **Required**, use **Reveal in Finder** to find the running copy of ScrollAnchor, then add that copy in **System Settings → Privacy & Security → Accessibility**. Quit and reopen the app after granting access if the status still shows **Required**.
+If scrolling does not start, open **More Settings… → Permissions** and check whether **Accessibility access** shows **Granted**. If it shows **Required**, use **Reveal in Finder** to find the running copy of ScrollAnchor, then add that copy in **System Settings → Privacy & Security → Accessibility**. ScrollAnchor retries automatically. Look for **Mouse listener → Active**. If access still shows **Required**, quit and reopen the app. After replacing an ad-hoc build, you may need to remove the old entry and add the new app.
 
 ## Privacy and permissions
 
 ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigation events, and bring the window under the pointer forward. The mouse listener checks left and right presses to stop scrolling and passes them through. It holds a middle press in memory until it can distinguish a click from a scroll, then forwards ordinary clicks on release. Preferences are stored locally. ScrollAnchor has no telemetry. Manual or enabled automatic checks contact GitHub over HTTPS for signed release information. Installing an update downloads the release ZIP from GitHub. Neither request includes mouse events or settings.
 
-## Tests
+## Build from source
+
+This optional developer setup uses Swift 6 and Apple frameworks with no external packages. Install Xcode or the Xcode Command Line Tools, then run the following commands in Terminal.
+
+```sh
+git clone https://github.com/akhiltaneja/ScrollAnchor.git
+cd ScrollAnchor
+./scripts/build-app.sh
+open dist/ScrollAnchor.app
+```
+
+The build script ad-hoc signs the app for local use. Grant Accessibility access to the copy you launch.
+
+### Tests
 
 ```sh
 ./scripts/test.sh
