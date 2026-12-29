@@ -14,17 +14,58 @@
 
 ## Get started
 
-1. **[Download ScrollAnchor.zip](https://github.com/akhiltaneja/ScrollAnchor/releases/latest/download/ScrollAnchor.zip)**. This is the complete app. GitHub’s green **Code → Download ZIP** button gives you the source code.
-2. **Install the app.** In Finder, open **Downloads** and double-click the ZIP if it hasn’t already expanded. Drag **ScrollAnchor** into **Applications**, then open it from there. Quit any older copy first.
-3. **Allow mouse control.** In **System Settings → Privacy & Security → Accessibility**, turn on **ScrollAnchor**. If it’s missing, click **+** and select **Applications → ScrollAnchor**. Only grant [Accessibility access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac) to apps you trust.
+[Test scrolling](#try-it) · [Fix a permission that still says Required](#troubleshoot-accessibility-access) · [Set up updates](#software-updates)
 
-**If macOS blocks the first launch**, check the message. Apple hasn’t notarized this build. If the warning says Apple can’t verify the app and you trust the download, see [Apple’s instructions for opening it](https://support.apple.com/en-us/102445). Stop if macOS reports malware or damage.
+### 1. Download and install
+
+1. Click **[Download ScrollAnchor.zip](https://github.com/akhiltaneja/ScrollAnchor/releases/latest/download/ScrollAnchor.zip)**. The ZIP contains the complete Mac app. GitHub’s green **Code → Download ZIP** menu gives you the source code.
+2. Open **Finder → Downloads** or the folder where you saved the file. If you see a ZIP, double-click it once. If you see the purple ScrollAnchor app, it’s already unpacked.
+3. If a previous copy is running, click its menu bar icon and choose **Quit ScrollAnchor**. Drag **ScrollAnchor** into **Applications**. Choose **Replace** if you’re updating an older copy.
+4. Open **Applications** and double-click **ScrollAnchor**. Look for a circle with up and down arrows in the menu bar at the top of the screen. The app can run without a Dock icon or an open window.
+
+### 2. If Apple can’t verify the app
+
+**Already see the menu bar icon?** Continue to [step 3](#3-allow-mouse-control).
+
+Apple hasn’t notarized this build. Only use **Open Anyway** if you trust the download and the warning says Apple can’t verify it. **Stop if macOS reports malware or damage.** [Apple’s safety guidance](https://support.apple.com/en-us/102445)
+
+1. Click **Done** on the first warning.
+2. Open **Apple menu → System Settings → Privacy & Security**. Scroll down to **Security** and click **Open Anyway** next to ScrollAnchor. If the button is missing, try opening ScrollAnchor from Applications again, then return here.
+
+   <img src="docs/screenshots/privacy-security-open-anyway.png" width="731" alt="Open Anyway beside the blocked ScrollAnchor entry in the Security section">
+
+3. Check the app name in the confirmation dialog. Click **Open Anyway** again and authenticate if macOS asks. You can leave the global **Allow applications from** setting unchanged.
+
+   <img src="docs/screenshots/confirm-open-anyway.png" width="253" alt="Open ScrollAnchor confirmation dialog with Open Anyway below Move to Trash">
+
+### 3. Allow mouse control
+
+**Open Anyway** lets ScrollAnchor launch. It needs a separate permission to detect mouse clicks and send scroll events. Only grant [this access](https://support.apple.com/guide/mac-help/allow-accessibility-apps-to-access-your-mac-mh43185/mac) to apps you trust.
+
+1. When ScrollAnchor asks to control your Mac, click **Open System Settings**.
+
+   <img src="docs/screenshots/device-control-prompt.png" width="459" alt="ScrollAnchor permission request with the Open System Settings button beside Deny">
+
+2. If the prompt doesn’t appear, open **System Settings → Privacy & Security**. Look for **Device Control and Data Access** or **Accessibility** inside that pane. The separate Accessibility item in the main sidebar is for other settings.
+3. Turn on **ScrollAnchor**. If it’s missing, click **+** and select **Applications → ScrollAnchor**. If macOS shows a list of recent requests, choose ScrollAnchor there. Leave other apps unchanged.
+
+   <img src="docs/screenshots/device-control-enabled.png" width="468" alt="ScrollAnchor with its permission switch turned on">
+
+### 4. Check that it’s working
+
+Click the ScrollAnchor icon in the menu bar and choose **More Settings… → Permissions**. Wait a few seconds. You should see **Accessibility access → Granted** and **Mouse listener → Active**.
+
+If the switch is on but the app says **Required**, [refresh ScrollAnchor’s permission](#troubleshoot-accessibility-access).
 
 ## Try it
 
-Open a long webpage. Hold down the scroll wheel and glide up or down, then release it. Move farther from the starting point to speed up, or return to it to pause. **Click left, right, or middle to stop.** A plain middle-click still opens links in a new tab.
+1. In the menu bar, choose **Scroll Mode → Vertical gesture**. Open a long webpage and point at the page.
+2. Press the wheel and glide up or down while holding it. Release once scrolling begins. Moving only sideways won’t start it.
+3. Move farther from the starting point to speed up or back to the starting point to pause. **Click left, right, or middle to stop.**
 
-Look for the round arrow icon in the **menu bar** at the top of the screen. Choose **More Settings…** to change how scrolling works or open **General → Software Update** to enable automatic updates.
+Try a quick middle-click on a link without moving the mouse. In browsers that support it, the link should open in a new tab.
+
+To start ScrollAnchor when you sign in, turn on **More Settings… → General → Open at login**. You can also [enable automatic updates](#software-updates).
 
 ## Screenshots
 
@@ -34,7 +75,7 @@ Look for the round arrow icon in the **menu bar** at the top of the screen. Choo
     <td><strong>General settings in Dark appearance</strong></td>
   </tr>
   <tr>
-    <td valign="top"><img src="docs/screenshots/scrolling-light.png" width="420" alt="Scrolling settings with Vertical Gesture, speed, direction, and indicator controls"></td>
+    <td valign="top"><img src="docs/screenshots/scrolling-light.png" width="420" alt="Scrolling settings with Vertical gesture, speed, direction, and indicator controls"></td>
     <td valign="top"><img src="docs/screenshots/general-dark.png" width="420" alt="General settings in Dark appearance with update, startup, and menu bar controls"></td>
   </tr>
 </table>
@@ -43,9 +84,9 @@ Look for the round arrow icon in the **menu bar** at the top of the screen. Choo
 
 | Mode | How it works |
 | --- | --- |
-| **Vertical Gesture** | Hold the middle button and move more than 12 points up or down. Vertical movement must exceed horizontal movement. Release to keep scrolling in any direction. A plain middle-click reaches the app normally. Left, right, or middle click stops scrolling, and left and right clicks still reach the app. |
-| **Hold to Scroll** | Hold the middle button to scroll. Release to stop. A short middle-click goes to the app under the pointer. |
-| **Hold to Start** | Hold the middle button for the configured delay, then release it and keep scrolling. A subsequent click stops scrolling. Left and right clicks also reach the app under the pointer. |
+| **Vertical gesture** | Hold the middle button and move more than 12 points up or down. Vertical movement must exceed horizontal movement. Release to keep scrolling in any direction. A plain middle-click reaches the app normally. Left, right, or middle click stops scrolling, and left and right clicks still reach the app. |
+| **Hold to scroll** | Hold the middle button to scroll. Release to stop. A short middle-click goes to the app under the pointer. |
+| **Hold to start** | Hold the middle button for the configured delay, then release it and keep scrolling. A subsequent click stops scrolling. Left and right clicks also reach the app under the pointer. |
 
 Move away from the starting point to scroll vertically, horizontally, or diagonally. Return to that point to pause. **Scrolling** lets you adjust speed and reverse each axis.
 
@@ -55,7 +96,7 @@ Move away from the starting point to scroll vertically, horizontally, or diagona
 
 ## Software updates
 
-Versions before 0.4.0 need a one-time manual upgrade. Quit the old copy, put the new app in a writable folder such as `~/Applications`, and open it. Review Accessibility access if macOS asks.
+If you have a version older than 0.4.0, [install the latest app once](#get-started) and replace the old copy. You may need to [refresh the permission](#troubleshoot-accessibility-access) after an update.
 
 Use **Check for Updates…** in the menu bar or **More Settings… → General → Software Update**. Both background options start off.
 
@@ -67,7 +108,22 @@ Updates come from [GitHub Releases](https://github.com/akhiltaneja/ScrollAnchor/
 
 ## Troubleshoot Accessibility access
 
-If scrolling does not start, open **More Settings… → Permissions** and check whether **Accessibility access** shows **Granted**. If it shows **Required**, use **Reveal in Finder** to find the running copy of ScrollAnchor, then add that copy in **System Settings → Privacy & Security → Accessibility**. ScrollAnchor retries automatically. Look for **Mouse listener → Active**. If access still shows **Required**, quit and reopen the app. After replacing an ad-hoc build, you may need to remove the old entry and add the new app.
+### The switch is on but ScrollAnchor still says Required
+
+macOS can retain a permission for an older build after an update. First quit ScrollAnchor from its menu bar icon and reopen it from **Applications**. If **More Settings… → Permissions** still looks like this, refresh the entry.
+
+<img src="docs/screenshots/permissions-required.png" width="628" alt="ScrollAnchor’s Permissions pane showing Required in orange with an Open System Settings button">
+
+1. Click **Open System Settings**. Under **Privacy & Security**, open **Device Control and Data Access** or **Accessibility**.
+2. Select the **ScrollAnchor** row and click **−** to remove just that permission entry. This leaves the app installed.
+3. Click **+**, select **Applications → ScrollAnchor**, and turn it on. If asked to choose a recent request, select ScrollAnchor. Authenticate if prompted.
+4. Return to **More Settings… → Permissions**. Wait a few seconds for **Granted** and **Active**, then [try scrolling](#try-it). If needed, quit and reopen ScrollAnchor once more.
+
+If access is **Granted** and the listener says **Retrying…**, leave the permission on. ScrollAnchor will try to reconnect. If it stays there, quit and reopen the app.
+
+### I can’t find the icon or I see several copies
+
+Open **Finder → Applications → ScrollAnchor** to restore a hidden menu bar icon. If search shows several copies, quit any running copy and open the one in Applications. Once you’ve verified that it works, move only the extra unpacked copies to Trash.
 
 ## Privacy and permissions
 
@@ -92,7 +148,7 @@ The build script ad-hoc signs the app for local use. Grant Accessibility access 
 ./scripts/test.sh
 ```
 
-Automated tests simulate button sequences without sending input to other apps. For a desktop smoke test, start and stop each scroll mode on a long page. In Vertical Gesture mode, confirm a plain middle-click still opens a link in a new tab and a horizontal-only drag leaves autoscroll off. After starting with a vertical drag, test stopping with each of the three mouse buttons. Verify horizontal scrolling in a wide document. In pointer replacement mode, check that the normal pointer returns when scrolling stops.
+Automated tests simulate button sequences without sending input to other apps. For a desktop smoke test, start and stop each scroll mode on a long page. In Vertical gesture mode, confirm a plain middle-click still opens a link in a new tab and a horizontal-only drag leaves autoscroll off. After starting with a vertical drag, test stopping with each of the three mouse buttons. Verify horizontal scrolling in a wide document. In pointer replacement mode, check that the normal pointer returns when scrolling stops.
 
 ## Source and license
 
