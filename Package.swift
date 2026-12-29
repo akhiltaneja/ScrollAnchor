@@ -8,9 +8,13 @@ let package = Package(
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "ScrollAnchor", targets: ["ScrollAnchor"])
+        .executable(name: "ScrollAnchor", targets: ["ScrollAnchor"]),
+        .executable(name: "ScrollAnchorRelease", targets: ["ScrollAnchorRelease"])
     ],
     targets: [
+        .target(name: "AppUpdates", swiftSettings: [.unsafeFlags(["-warnings-as-errors"])]),
+        .executableTarget(name: "ScrollAnchorRelease", dependencies: ["AppUpdates"]),
+        .testTarget(name: "AppUpdatesTests", dependencies: ["AppUpdates"]),
         .target(
             name: "SwipeGesturePoster",
             path: "Sources/SwipeGesturePoster",
@@ -61,6 +65,7 @@ let package = Package(
         .executableTarget(
             name: "ScrollAnchor",
             dependencies: [
+                "AppUpdates",
                 "SwipeGesturePoster",
                 "ScrollEngine",
                 "SideButtons",

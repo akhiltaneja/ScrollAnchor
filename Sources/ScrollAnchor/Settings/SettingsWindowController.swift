@@ -15,6 +15,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let recorder: ButtonRecorder
 
     init(
+        updates: UpdateController,
         settings: AppSettings,
         permissions: PermissionsMonitor,
         recorder: ButtonRecorder
@@ -31,6 +32,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.contentMinSize = Self.minContentSize
         window.contentViewController = NSHostingController(
             rootView: SettingsView(
+                updates: updates,
                 settings: settings,
                 permissions: permissions,
                 recorder: recorder

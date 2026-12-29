@@ -2,11 +2,12 @@
 set -eu
 
 cd "$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)"
-swift build -c release
+swift build -c release --product ScrollAnchor
 bin_dir=$(swift build -c release --show-bin-path)
 
-mkdir -p dist
-stage=$(mktemp -d "$PWD/dist/.build.XXXXXXXX")
+output="${SCROLLANCHOR_OUTPUT:-$PWD/dist}"
+mkdir -p "$output"
+stage=$(mktemp -d "$output/.build.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 
 app="$stage/ScrollAnchor.app"
@@ -18,10 +19,14 @@ swift scripts/make-icons.swift "$stage/ScrollAnchor.iconset"
 iconutil -c icns "$stage/ScrollAnchor.iconset" -o "$app/Contents/Resources/ScrollAnchor.icns"
 
 plutil -lint "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
+if [ -n "${SCROLLANCHOR_IDENTITY:-}" ]; then
+    codesign --force --options runtime --timestamp --sign "$SCROLLANCHOR_IDENTITY" "$app"
+else
+    codesign --force --sign - "$app"
+fi
 codesign --verify --strict "$app"
 
-destination="$PWD/dist/ScrollAnchor.app"
+destination="$output/ScrollAnchor.app"
 # Replace the previous bundle as a whole, so stale files cannot survive a rebuild.
 if [ -e "$destination" ]; then
     mv -- "$destination" "$stage/previous.app"

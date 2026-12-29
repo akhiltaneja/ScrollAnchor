@@ -17,9 +17,11 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.utilities</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.3.4</string>
+    <string>0.4.0</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
+    <key>ScrollAnchorUpdateKey</key>
+    <string>ecmpIuT6oG6zaUe9xCVwzmfiPW7cW5vEoiAmXQtNaJ8=</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>

@@ -8,6 +8,7 @@ import WindowHitTest
 @MainActor
 private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let settings = AppSettings()
+    private lazy var updates = UpdateController(settings: settings)
     private let permissions = PermissionsMonitor()
     private let indicator = ScrollIndicatorWindow()
     private let navigation = NavigationController()
@@ -54,7 +55,18 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
         recorder.onRecord = { [weak self] direction, button in
             self?.settings.assign(button, to: direction)
         }
+        updates.canRestart = { [weak self] in
+            guard let self else { return false }
+            return !gesture.isActive && armedScrollStart == nil && recorder.listeningFor == nil &&
+                NSEvent.pressedMouseButtons == 0
+        }
+        updates.pauseInput = { [weak self] in
+            self?.resetEventState()
+            self?.eventTap.tearDown()
+        }
+        updates.resumeInput = { [weak self] in self?.checkHealth() }
         settingsController = SettingsWindowController(
+            updates: updates,
             settings: settings,
             permissions: permissions,
             recorder: recorder
@@ -171,6 +183,13 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
         settingsItem.target = self
         menu.addItem(settingsItem)
 
+        let updateItem = NSMenuItem(
+            title: updates.available == nil ? "Check for Updates…" : "Update Available…",
+            action: #selector(showUpdates), keyEquivalent: ""
+        )
+        updateItem.target = self
+        menu.addItem(updateItem)
+
         let quitItem = NSMenuItem(title: "Quit ScrollAnchor", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quitItem.target = NSApp
         menu.addItem(quitItem)
@@ -253,6 +272,12 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
         return image
     }
 
+    @objc private func showUpdates() {
+        showSettings()
+        updates.showGeneral.send()
+        if updates.available == nil { updates.check() }
+    }
+
     @objc private func showSettings() {
         checkHealth()
         settingsController.show()
@@ -270,6 +295,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     }
 
     private func applySettings() {
+        updates.applySettings()
         if gesture.mode != settings.scrollMode {
             stopScrolling()
             gesture = MiddleGesture(mode: settings.scrollMode)
@@ -316,6 +342,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     }
 
     @objc private func checkHealth() {
+        guard !updates.restarting else { return }
         eventTap.verify()
         permissions.refresh(listenerActive: eventTap.isActive)
     }
@@ -353,6 +380,7 @@ private final class ScrollAnchorApp: NSObject, NSApplicationDelegate, NSMenuDele
     /// Sleep, screen lock, fast user switching and display changes all tear event taps down without
     /// telling anyone, so a resume rebuilds rather than trusting the handle we still hold.
     @objc private func systemDidResume() {
+        guard !updates.restarting else { return }
         resetEventState()
         eventTap.rebuild()
         permissions.refresh(listenerActive: eventTap.isActive)

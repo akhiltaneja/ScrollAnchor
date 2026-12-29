@@ -5,6 +5,7 @@ import SwiftUI
 typealias ViewState<Value> = State<Value>
 
 struct SettingsView: View {
+    @ObservedObject var updates: UpdateController
     @ObservedObject var settings: AppSettings
     @ObservedObject var permissions: PermissionsMonitor
     @ObservedObject var recorder: ButtonRecorder
@@ -41,6 +42,7 @@ struct SettingsView: View {
             }
             .navigationTitle(pane.title)
         }
+        .onReceive(updates.showGeneral) { selection = .general }
         .onChange(of: selection) { _, newPane in
             if newPane != .buttons {
                 recorder.cancel()
@@ -56,7 +58,7 @@ struct SettingsView: View {
         case .buttons:
             ButtonsPane(settings: settings, recorder: recorder)
         case .general:
-            GeneralPane(settings: settings)
+            GeneralPane(settings: settings, updates: updates)
         case .permissions:
             PermissionsPane(permissions: permissions)
         case .about:

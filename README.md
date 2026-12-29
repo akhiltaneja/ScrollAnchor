@@ -19,7 +19,7 @@ ScrollAnchor is a native Swift menu-bar app for Apple Silicon Macs running **mac
   </tr>
   <tr>
     <td valign="top"><img src="docs/screenshots/scrolling-light.png" width="420" alt="Scrolling settings with Vertical Gesture, speed, direction, and indicator controls"></td>
-    <td valign="top"><img src="docs/screenshots/general-dark.png" width="420" alt="General settings in Dark appearance with startup and menu bar controls"></td>
+    <td valign="top"><img src="docs/screenshots/general-dark.png" width="420" alt="General settings in Dark appearance with update, startup, and menu bar controls"></td>
   </tr>
 </table>
 
@@ -54,13 +54,25 @@ Move away from the starting point to scroll vertically, horizontally, or diagona
 - **Back & Forward** configures the mouse side buttons. Try Keyboard mode in apps that ignore swipe gestures.
 - **General** offers System, Light, and Dark appearance, launch at login, and an option to hide the menu-bar icon. If you hide it, reopen the app to show it again.
 
+## Software updates
+
+Versions before 0.4.0 need a one-time manual upgrade. Quit the old copy, put the new app in a writable folder such as `~/Applications`, and open it. Review Accessibility access if macOS asks.
+
+Use **Check for Updates…** in the menu bar or **More Settings… → General → Software Update**. Both background options start off.
+
+- **Automatically check for updates** checks GitHub daily while the app runs. A manual check works even with this setting off.
+- **Automatically install updates** also downloads and installs new signed releases after scheduled checks. ScrollAnchor waits if you’re scrolling or mapping a button and restarts after installation. Turning off checks disables automatic installation too.
+- For manual installation, read the release notes and choose **Install and Restart**.
+
+Updates come from [GitHub Releases](https://github.com/akhiltaneja/ScrollAnchor/releases). A commit alone won’t trigger an update. Until the first signed release is published, the app shows “No published update feed yet.” See the [release guide](docs/RELEASING.md) for signing and publishing.
+
 ## Troubleshoot Accessibility access
 
 If scrolling does not start, open **More Settings… → Permissions** and check whether **Accessibility access** shows **Granted**. If it shows **Required**, use **Reveal in Finder** to find the running copy of ScrollAnchor, then add that copy in **System Settings → Privacy & Security → Accessibility**. Quit and reopen the app after granting access if the status still shows **Required**.
 
 ## Privacy and permissions
 
-ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigation events, and bring the window under the pointer forward. The mouse listener checks left and right presses to stop scrolling and passes them through. It holds a middle press in memory until it can distinguish a click from a scroll, then forwards ordinary clicks on release. Preferences are stored locally. The app has no telemetry, updater, or network code.
+ScrollAnchor uses Accessibility to handle mouse buttons, send scroll and navigation events, and bring the window under the pointer forward. The mouse listener checks left and right presses to stop scrolling and passes them through. It holds a middle press in memory until it can distinguish a click from a scroll, then forwards ordinary clicks on release. Preferences are stored locally. ScrollAnchor has no telemetry. Manual or enabled automatic checks contact GitHub over HTTPS for signed release information. Installing an update downloads the release ZIP from GitHub. Neither request includes mouse events or settings.
 
 ## Tests
 
@@ -72,7 +84,7 @@ Automated tests simulate button sequences without sending input to other apps. F
 
 ## Source and license
 
-ScrollAnchor is derived from [WinMice by Anibal Ribeiro][upstream] at commit `bf11e48e4853d7556995c81d663a664e8e1dce1c`. WinMice is based on VectorScroll by sowyu. ScrollAnchor retains the upstream scrolling engine and event handling, adds vertical gesture activation, indicator options, native light and dark settings, and menu-bar shortcuts, and removes the Sparkle updater.
+ScrollAnchor is derived from [WinMice by Anibal Ribeiro][upstream] at commit `bf11e48e4853d7556995c81d663a664e8e1dce1c`. WinMice is based on VectorScroll by sowyu. ScrollAnchor retains the upstream scrolling engine and event handling, adds vertical gesture activation, indicator options, native light and dark settings, and menu-bar shortcuts, and replaces the upstream Sparkle updater with a native Swift updater using CryptoKit.
 
 The [MIT license](LICENSE) and [third-party notices](NOTICES.md) are included in the repository and app bundle.
 

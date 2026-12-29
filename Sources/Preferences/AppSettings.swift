@@ -82,6 +82,8 @@ public final class AppSettings: ObservableObject {
         /// Superseded by the two button numbers above; still read so existing installs keep their choice.
         let swapSideButtons = Preference("swapSideButtons", default: false)
         let triggerOnMouseDown = Preference("triggerOnMouseDown", default: true)
+        let automaticChecks = Preference("automaticUpdateChecks", default: false)
+        let automaticInstalls = Preference("automaticUpdateInstalls", default: false)
         let menuBarIconHidden = Preference("menuBarIconHidden", default: false)
 
         var all: [String] {
@@ -200,6 +202,19 @@ public final class AppSettings: ObservableObject {
     public var triggerOnMouseDown: Bool {
         get { defaults[keys.triggerOnMouseDown] }
         set { write(newValue, to: keys.triggerOnMouseDown) }
+    }
+
+    public var automaticChecks: Bool {
+        get { defaults[keys.automaticChecks] }
+        set {
+            if !newValue { defaults[keys.automaticInstalls] = false }
+            write(newValue, to: keys.automaticChecks)
+        }
+    }
+
+    public var automaticInstalls: Bool {
+        get { automaticChecks && defaults[keys.automaticInstalls] }
+        set { write(automaticChecks && newValue, to: keys.automaticInstalls) }
     }
 
     public var menuBarIconHidden: Bool {

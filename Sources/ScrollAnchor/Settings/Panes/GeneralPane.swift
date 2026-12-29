@@ -4,6 +4,7 @@ import SwiftUI
 
 struct GeneralPane: View {
     @ObservedObject var settings: AppSettings
+    @ObservedObject var updates: UpdateController
 
     @ViewState private var loginItemError: String?
     @ViewState private var isConfirmingReset = false
@@ -21,6 +22,36 @@ struct GeneralPane: View {
                     .labelsHidden()
                     .fixedSize()
                 }
+            }
+
+            Section("Software Update") {
+                LabeledContent {
+                    HStack {
+                        if updates.busy { ProgressView().controlSize(.small) }
+                        Button("Check for Updates…") { updates.check() }
+                            .disabled(updates.busy)
+                    }
+                } label: {
+                    Text("Version " + AppInfo.versionDescription)
+                    if !updates.status.isEmpty { Text(updates.status) }
+                }
+                if let release = updates.available {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("What’s new in " + release.version).font(.headline)
+                        Text(verbatim: release.notes).textSelection(.enabled)
+                        Button("Install and Restart") { updates.install() }
+                            .disabled(updates.busy)
+                    }
+                }
+                Toggle(isOn: $settings.automaticChecks) {
+                    Text("Automatically check for updates")
+                    Text("Check GitHub daily while ScrollAnchor is running.")
+                }
+                Toggle(isOn: $settings.automaticInstalls) {
+                    Text("Automatically install updates")
+                    Text("Install signed releases and restart. macOS may ask for Accessibility access again.")
+                }
+                .disabled(!settings.automaticChecks)
             }
 
             Section("Startup") {
@@ -50,7 +81,7 @@ struct GeneralPane: View {
                     }
                 } label: {
                     Text("Reset")
-                    Text("Resets appearance, scrolling, button mappings, and menu bar options.")
+                    Text("Resets appearance, scrolling, button mappings, updates, and menu bar options.")
                 }
 
                 LabeledContent {

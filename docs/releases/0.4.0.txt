@@ -1,0 +1,1 @@
+Check for signed ScrollAnchor updates from the menu bar or General settings. Turn on daily checks and automatic installation separately. Updates wait while you scroll or record a button. macOS may ask you to renew Accessibility access after a restart.

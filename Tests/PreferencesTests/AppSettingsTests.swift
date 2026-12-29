@@ -30,6 +30,8 @@ struct AppSettingsTests {
         #expect(settings[button: .back] == 3)
         #expect(settings[button: .forward] == 4)
         #expect(settings.triggerOnMouseDown)
+        #expect(!settings.automaticChecks)
+        #expect(!settings.automaticInstalls)
         #expect(!(settings.menuBarIconHidden))
     }
 
@@ -84,6 +86,8 @@ struct AppSettingsTests {
         settings.assign(6, to: .back)
         settings.assign(7, to: .forward)
         settings.triggerOnMouseDown = false
+        settings.automaticChecks = true
+        settings.automaticInstalls = true
         settings.menuBarIconHidden = true
 
         settings.restoreDefaults()
@@ -103,6 +107,8 @@ struct AppSettingsTests {
         #expect(settings[button: .back] == 3)
         #expect(settings[button: .forward] == 4)
         #expect(settings.triggerOnMouseDown)
+        #expect(!settings.automaticChecks)
+        #expect(!settings.automaticInstalls)
         #expect(!(settings.menuBarIconHidden))
     }
 
@@ -192,5 +198,18 @@ struct AppSettingsTests {
             settings.assign(reserved, to: .back)
             #expect(settings[button: .back] == 3, "button \(reserved) should not be assignable")
         }
+    }
+
+    @Test func disablingChecksAlsoRevokesAutomaticInstallation() {
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let settings = AppSettings(defaults: defaults)
+        settings.automaticInstalls = true
+        #expect(!settings.automaticInstalls)
+        settings.automaticChecks = true
+        settings.automaticInstalls = true
+        #expect(AppSettings(defaults: defaults).automaticInstalls)
+        settings.automaticChecks = false
+        settings.automaticChecks = true
+        #expect(!AppSettings(defaults: defaults).automaticInstalls)
     }
 }
